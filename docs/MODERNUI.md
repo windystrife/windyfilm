@@ -515,6 +515,12 @@ Cards are built only on the owner's word.
      - Our Prints needs none of this: it reads the `.WFP` files itself.
      - Checked: os_test counts the notice once on Home's, Prints' and the 5D2 Top plate's PLAY after such a run, and
        none for the blind roll's word.
+   - **Cards M5LAB (22 Nov 2026, the owner's "có bản build cho máy ảnh chưa??" through the top session):**
+     `F:\MagicLatern\EOSM_WindyFilm_M5LAB` and `5D2_WindyFilm_M5LAB` (and on the share), the M5 recipe, `windyflm.mo`
+     from 22ca213 (code = 4c840ab; only `__DATE__` differs from the build the suites ran on). Against the M5 cards
+     only `windyflm.mo`, `README_WINDYFILM.txt` and the two step lists per camera differ. HUONGDAN_FILMOS: EOS M steps
+     o-p, 5D2 p-s (Lab rows and notes, PLAY right after the Darkroom from Canon's and the film OS's ways, the 5D2
+     Darkroom through Screen Off, the lens name on the print). Logs to `log_m5lab_eosm` / `log_m5lab_5d2`.
 6. **M6: Polish.**
    - The Darkroom's top bar in the film OS style (safelight theme kept).
    - Boot straight to the HUD with the roll toast.
