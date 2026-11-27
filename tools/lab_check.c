@@ -93,6 +93,12 @@ int main(int argc, char **argv)
         long t = us();
         yl_init(g, &p, W, H, mem);
         ti = us() - t;
+        if (getenv("LAB_JSRC")) {               /* the camera's JPEG sources by the standard curve (wf_shot.c wf_lit_jpeg) */
+            static const uint16_t jt[YL_LN] = { 30117, 32641, 35354, 38270, 41404, 44773, 48394, 52286, 56470, 60967,
+                                                65280, 65280, 65280, 65280, 65280, 65280, 65280, 65280, 65280, 65280,
+                                                65280, 65280, 65280, 65280 };
+            yl_light(g, jt, 633, getenv("LAB_REF") ? atoi(getenv("LAB_REF")) : YL_REF_CLIP);
+        }
         printf("stage %u KB (halation %d bloom %d gauge %d) init %ld us\n", nb >> 10, hal, blm, ga, ti);
         if (!halves) {
             tg += pass(f, W, 0, H, gather_fn, g);
@@ -126,7 +132,9 @@ int main(int argc, char **argv)
         yl_grain gr;
         void *tile = malloc(YL_GBYTES), *scr = malloc(YL_GSCRATCH);
         long t = us();
-        yl_grain_init(&gr, ga, H, 0, tile, scr);
+        /* film-lab sizes the grain by H / 1080: the 36 mm width that gives its cell (LAB_GW: another, e.g. the camera's) */
+        int gw = getenv("LAB_GW") ? atoi(getenv("LAB_GW")) : (int)(H * 36000.0 * (1.0 + 11.0 / 47.0 * 11.0) / (1080.0 * YL_CELL_UM) + 0.5);
+        yl_grain_init(&gr, ga, gw, 0, tile, scr);
         printf("grain tile init %ld us, clump %d px, max |noise| %d (Q14)\n", us() - t, gr.clump, gr.maxabs);
         if (getenv("LAB_GX")) {             /* test: the zone weights x LAB_GX (the reference takes shadows / midtones / highlights over 100) */
             int gx = atoi(getenv("LAB_GX"));

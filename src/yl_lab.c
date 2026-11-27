@@ -209,6 +209,8 @@ uint32_t yl_mem_bytes(int W, int H, int hal, int bloom)
     return n + 2 * yl_lines(W, H);
 }
 
+static void yl_masks(yl_ctx *g, const uint16_t *M, int bthr);
+
 int yl_init(yl_ctx *g, const yl_params *p, int W, int H, void *mem)
 {
     uint8_t *m = (uint8_t *)mem;
@@ -277,20 +279,20 @@ int yl_init(yl_ctx *g, const yl_params *p, int W, int H, void *mem)
             g->bint[bu * 32 + bv] = g->moff[bu * 32 + bv] | (uint32_t)g->mneg[bu * 32 + bv] << 8
                                     | (uint32_t)g->lofs[bu * 32 + bv] << 16;
         }
-    g->lmin = 256;
-
-    if (g->hal) {
+    {   /* film-lab's source mask on display luma (the halation's; the bloom's start level sits inside it) */
         const float lo = (yl_hp[ga].m0 < yl_hp[ga].m1 ? yl_hp[ga].m0 : yl_hp[ga].m1) / 100.0f;
         const float hi = (yl_hp[ga].m0 < yl_hp[ga].m1 ? yl_hp[ga].m1 : yl_hp[ga].m0) / 100.0f;
-        const float T = yl_hp[ga].core / 100.0f, pw = yl_hp[ga].curve / 100.0f < 0.05f ? 0.05f : yl_hp[ga].curve / 100.0f;
-        const float warm = yl_hp[ga].warm / 100.0f, op = yl_hp[ga].mix / 100.0f;
-        float lw = yl_hp[ga].nr / 100.0f, gw = yl_hp[ga].fr / 100.0f, s;
-        g->hmin = 2048;
+        const float T = yl_hp[ga].core / 100.0f;
         for (int i = 0; i < 2048; i++) {
             float L = i / 2040.0f, mk = yl_ss(lo, hi, L) * yl_ss(T - 0.06f, T + 0.06f, L);
-            g->mtab[i] = (uint32_t)(mk * 65536.0f * 4095.0f / 4080.0f + 0.5f);
-            if (g->mtab[i] && i < g->hmin) g->hmin = i;
+            g->mdisp[i] = (uint16_t)(mk * 32768.0f + 0.5f);
         }
+    }
+
+    if (g->hal) {
+        const float pw = yl_hp[ga].curve / 100.0f < 0.05f ? 0.05f : yl_hp[ga].curve / 100.0f;
+        const float warm = yl_hp[ga].warm / 100.0f, op = yl_hp[ga].mix / 100.0f;
+        float lw = yl_hp[ga].nr / 100.0f, gw = yl_hp[ga].fr / 100.0f, s;
         for (int i = 0; i < 4096; i++)
             g->pw[i] = (uint16_t)(powf(i / 4095.0f, pw) * 32767.0f + 0.5f);
         for (int i = 0; i < 1024; i++)
@@ -315,13 +317,12 @@ int yl_init(yl_ctx *g, const yl_params *p, int W, int H, void *mem)
             yl_mkplan(&g->pl_l, (vl - YL_GV8) / 64.0f);
             yl_mkplan(&g->pl_g, (vg - v0) / 64.0f);
         }
-        if (!g->two && g->hmin / 8 < g->lmin) g->lmin = g->hmin / 8;   /* both on: the first gather is the bloom's */
     }
     if (g->bloom) {
         float bs = scale * yl_bp[ga].span / 100.0f, base = (0.5f + yl_bp[ga].spread / 100.0f * 19.5f) * bs, vp = YL_GV16, ws = 0.0f;
         float fall = yl_bp[ga].decay / 100.0f, w[6];
         int dr = (int)floorf(yl_bp[ga].ereach / 100.0f * 24.0f * scale + 0.5f), er = (int)floorf(YL_BEDIL * scale + 0.5f);
-        g->bthr = (yl_bp[ga].start * 1020 + 99) / 100;   /* luma >= thr / 100: quarter levels >= ceil(thr * 2.55 * 4) */
+        g->bthr0 = (yl_bp[ga].start * 1020 + 99) / 100;  /* luma >= thr / 100: quarter levels >= ceil(thr * 2.55 * 4) */
         g->bgain_q12 = (int)(powf(2.0f, yl_bp[ga].ev10 / 10.0f) * 4096.0f + 0.5f);
         g->nl = yl_bp[ga].nl < 1 ? 1 : yl_bp[ga].nl > 6 ? 6 : yl_bp[ga].nl;
         for (int i = 0; i < g->nl; i++) { w[i] = powf(fall, (float)i); ws += w[i]; }
@@ -341,10 +342,76 @@ int yl_init(yl_ctx *g, const yl_params *p, int W, int H, void *mem)
         yl_mkplan(&g->pl_e, (((2 * dr + 1) * (2 * dr + 1) - 1) / 12.0f - YL_GV16) / 256.0f);
         g->edil = (er + 8) / 16;
         g->emask_q15 = yl_bp[ga].emask * 32768 / 100;
-        if (g->bthr / 4 < g->lmin) g->lmin = g->bthr / 4;
     }
+    yl_masks(g, g->mdisp, g->bthr0);
     yl_begin_frame(g);
     return 0;
+}
+
+/* ------------------------------------------------------------------ light sources */
+/* the tables that follow from a source mask M (by luma in eighth levels, Q15; 0 = mtab as it is) and the bloom's start
+ * (quarter levels): the halation layer's mask, its lowest level, the gather's skip level */
+static void yl_masks(yl_ctx *g, const uint16_t *M, int bthr)
+{
+    g->hmin = 2048;
+    for (int i = 0; i < 2048; i++) {
+        if (M)
+            g->mtab[i] = ((uint32_t)M[i] * 65776u + 16384u) >> 15;   /* x 65536 x 4095 / 4080 */
+        if (g->mtab[i] && i < g->hmin) g->hmin = i;
+    }
+    g->bthr = bthr;
+    g->lmin = 256;
+    if (g->hal && !g->two && g->hmin / 8 < g->lmin) g->lmin = g->hmin / 8;   /* both on: the first gather is the bloom's */
+    if (g->bloom && g->bthr / 4 < g->lmin) g->lmin = g->bthr / 4;
+}
+
+/* the scene light (enc steps over grey) a luma v (x 256) comes from: the inverse of y, the middle of a flat run */
+static int yl_lstop(const uint16_t *y, int v)
+{
+    int k = 0, a, b;
+    if (v < y[0]) return -1024;                  /* under grey: never a source */
+    if (v > y[YL_LN - 1]) return 64 * YL_LN + 1024;
+    while (y[k] < v) k++;                        /* y[k - 1] < v <= y[k] */
+    a = k ? 64 * (k - 1) + (int)(64u * (uint32_t)(v - y[k - 1]) / (uint32_t)(y[k] - y[k - 1])) : 0;
+    k = YL_LN - 1;
+    while (y[k] > v) k--;                        /* y[k] <= v < y[k + 1] */
+    b = k < YL_LN - 1 ? 64 * k + (int)(64u * (uint32_t)(v - y[k]) / (uint32_t)(y[k + 1] - y[k])) : 64 * (YL_LN - 1);
+    return (a + b) >> 1;
+}
+
+void yl_light(yl_ctx *g, const uint16_t *y, int clip, int ref)
+{
+    if (!y) {
+        if (g->lit) {
+            g->lit = 0;
+            yl_masks(g, g->mdisp, g->bthr0);
+        }
+        return;
+    }
+    if (g->lit && g->lclip == clip && g->lref == ref && !memcmp(g->lity, y, sizeof g->lity))
+        return;
+    uint16_t yy[YL_LN];
+    for (int k = 0, m = 0; k < YL_LN; k++) {     /* rising (a look may wiggle) */
+        if (y[k] > m) m = y[k];
+        yy[k] = (uint16_t)m;
+    }
+    int top = ref == YL_REF_WHITE ? YL_SRC0 : YL_SRC1, hi = clip < top ? clip : top;
+    if (hi < 256) hi = 256;
+    int lo = ref == YL_REF_WHITE ? hi - 256 : YL_SRC0 < hi - 128 ? YL_SRC0 : hi - 128;
+    int mid = (lo + hi) >> 1, km = mid >> 6, f = mid & 63;
+    for (int i = 0; i < 2048; i++) {             /* smoothstep from lo to hi in scene steps (Q15), straight into mtab */
+        int s = yl_lstop(yy, i << 5);
+        int t = s <= lo ? 0 : s >= hi ? 32768 : (int)(((uint32_t)(s - lo) << 15) / (uint32_t)(hi - lo));
+        uint32_t m = (uint32_t)(((int64_t)t * t * (98304 - 2 * t)) >> 30);
+        g->mtab[i] = (m * 65776u + 16384u) >> 15;
+    }
+    int ym = km + 1 < YL_LN ? yy[km] + (((yy[km + 1] - yy[km]) * f) >> 6) : yy[YL_LN - 1];
+    int bt = (ym + 63) >> 6;                     /* x 256 -> quarter levels, rounded up */
+    yl_masks(g, 0, bt > 1020 ? 1020 : bt);
+    memcpy(g->lity, y, sizeof g->lity);
+    g->lclip = clip;
+    g->lref = ref;
+    g->lit = 1;
 }
 
 void yl_begin_frame(yl_ctx *g)
@@ -1131,7 +1198,7 @@ static void yl_gaxis(int lp, int P, float o, const float *h, int r, int16_t *ib,
     }
 }
 
-int yl_grain_init(yl_grain *g, int gauge, int H, int bw, void *tile_mem, void *scratch)
+int yl_grain_init(yl_grain *g, int gauge, int W36, int bw, void *tile_mem, void *scratch)
 {
     int ga = gauge >= 0 && gauge < YL_NG ? gauge : 2, maxabs = 1, P, lp, r;
     int16_t *pl[3], *L, *X, *ib;
@@ -1160,14 +1227,20 @@ int yl_grain_init(yl_grain *g, int gauge, int H, int bw, void *tile_mem, void *s
 
     /* film-lab's grain: lattice noise of the cell size cells (the hash at whole cells, bilinear in between over the weights'
      * root sum of squares), R G B on three lattices (shifted 17.13 / -9.71 and -5.37 / 23.19 cells, seeds 1, 2.31,
-     * 3.73), blurred by the clump (round(clump x H / 1080) px). Here the lattice is P x P cells, periodic, the
+     * 3.73), blurred by the clump. film-lab sizes cells and clump in px x H / 1080 (its preview's frame); here in um of
+     * the film (11-28: at H / 1080 the 35 mm cell was 11 px on a 3456-row frame, a blotch at 100 %): film-lab's 35 mm
+     * cell is YL_CELL_UM on a 36 mm frame of W36 px, the other gauges in film-lab's ratios (the 65 mm cell under the
+     * 2 px floor below: 2 px). Here the lattice is P x P cells, periodic, the
      * field's YL_TS x YL_TS samples of that period computed once (the exact kernel per axis), and a pixel interpolates
      * them; the lattice's turn is left out (it turns the pattern by a degree, the camera's pattern moves per shot anyway).
      * A sample spacing of 0.5 sqrt(sigma^2 + 0.22 s^2) px keeps the interpolation within ~3 % rms of the exact field
      * (measured over the presets, 3456 and 3744 rows; the even spacing below: under 4 %) */
-    sp = (1.0f + (yl_gp[ga].cell - 1.0f) / 47.0f * 11.0f) * ((float)H / 1080.0f);
+    {
+        float um = (float)W36 / 36000.0f * YL_CELL_UM / (1.0f + 11.0f / 47.0f * 11.0f);   /* px per film-lab px */
+        sp = (1.0f + (yl_gp[ga].cell - 1.0f) / 47.0f * 11.0f) * um;
+        g->clump = (int)floorf(yl_gp[ga].clump10 / 10.0f * um + 0.5f);
+    }
     if (sp < 0.5f) sp = 0.5f;
-    g->clump = (int)floorf(yl_gp[ga].clump10 / 10.0f * H / 1080.0f + 0.5f);
     r = yl_gkern(g->clump, h, &ck1, &csd);
     {
         /* d px between samples, a whole even number (a word's two pixels in one span; the largest under 1.15 x the
@@ -1291,11 +1364,14 @@ int yl_grain_init(yl_grain *g, int gauge, int H, int bw, void *tile_mem, void *s
     {
         float hr[2 * YL_GR + 1], rk1, rsd, x = 1.0f;
         yl_gkern((int)floorf(yl_gp[ga].clump10 / 10.0f * 800.0f / 1080.0f + 0.5f), hr, &rk1, &rsd);
-        if (csd > 0.0f) {
-            float cells = csd / sp;
+        if (csd > 0.0f) {                         /* over the lattice's own cell (lp / P: sp, or the 2 px floor) */
+            float cells = csd * P / lp;
             x = sqrtf(1.0f + 4.0f * 3.14159265f * cells * cells / 2.45f);
         }
         gain = rk1 * (x < 1.0f / ck1 ? x : 1.0f / ck1);
+        if (sp < 1.0f)                            /* a cell under a pixel (65 mm, 11-28): a pixel averages 1 / sp^2 of them,
+                                                     the rms x sp (drawn on the 2 px floor, whose cells keep their rms) */
+            gain *= sp;
         g->gain_q12 = (int)(gain * 4096.0f + 0.5f);
         float a = yl_gp[ga].amt / 100.0f * 0.28f * gain * 255.0f * (maxabs / 127.0f / 8192.0f) * 65536.0f;
         for (int v = 0; v < 256; v++) {

@@ -87,7 +87,7 @@ int main(int argc, char **argv)
     void *mem = malloc(mb), *tile = malloc(YL_GBYTES), *gs = malloc(YL_GSCRATCH);
     prof_mark(1);
     yl_init(&ctx, &p, W, H, mem);
-    yl_grain_init(&grn, ga, H, 0, tile, gs);
+    yl_grain_init(&grn, ga, W, 0, tile, gs);       /* the frame's width as 36 mm of film (wf_fx.c: WF_GRAIN_W) */
     yl_grain_shot(&grn, 1);
     int nh = halves ? 2 : 1, s = H / 2;
     for (int k = 0; k < 7; k++) {                /* phases 2..8 */

@@ -48,6 +48,7 @@
 #include "yh_halo.h"
 #include "yg_grain.h"
 #include "yl_lab.h"
+#include "wf_frame.h"                            /* WF_LIT_N */
 #include "wf_mist.h"
 #include "wf_cam.h"
 #include "wf_fx.h"
@@ -494,10 +495,11 @@ static void fx_g_sync(int want)
     }
     fx_lab_g = lab;
     if (lab) {
-        /* the Lab grain (yl_lab.c): a tile of the film-lab hash noise for the gauge's preset, sized for the 3:2 frame's
-         * height (a crop keeps the grain size, as on film); a B&W film's grain is Y only */
-        yl_grain_init(fx_ylg, WF_GAUGE_LAB(ga), FX_LH, yg_stocks[row].mode == YG_BW, (uint8_t *)fx_ylg + FX_AL(sizeof(yl_grain)),
-                      scr.p);
+        /* the Lab grain (yl_lab.c): a tile of the film-lab hash noise for the gauge's preset, its cell in um of the
+         * film as the WindyFilm grain's pitch (the 3:2 frame's width = 36 mm; a crop keeps the grain size, as on film;
+         * 11-28: no longer H / 1080, an 11 px blotch at 35 mm); a B&W film's grain is Y only */
+        yl_grain_init(fx_ylg, WF_GAUGE_LAB(ga), WF_GRAIN_W, yg_stocks[row].mode == YG_BW,
+                      (uint8_t *)fx_ylg + FX_AL(sizeof(yl_grain)), scr.p);
         fx_free(&scr);
         if (want != fx_g_logged)
             wf_log("fx grain lab %s%s ready %dms %dKB%s", fx_gname[ga], fx_ylg->bw ? " bw" : "", get_ms_clock() - t0,
@@ -746,6 +748,14 @@ int wf_fx_lab(void)
 int wf_fx_two(void)
 {
     return fx_lab_h && fx_yl->two;
+}
+
+typedef char wf_fx_lit_n[WF_LIT_N == YL_LN ? 1 : -1];
+
+void wf_fx_light(const uint16_t *y, int clip, int ref)
+{
+    if (fx_lab_h)
+        yl_light(fx_yl, y, clip, ref);
 }
 
 void wf_fx_gather(const uint32_t *w, int nw, int x0, int y)

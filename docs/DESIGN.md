@@ -1721,6 +1721,44 @@ hold all three per gauge).
   1024; ARMv5TE's CLZ), the exp from a table at 1/64 steps, linear in between: within 1.6 Q4 levels (a tenth of a
   level) of the formula in double. The linear path's limit counts the halo twice, so a word takes it only where the
   composite adds the halo as it is. Bloom and Grain are unchanged.
+- **Light sources and grain size (owner 2026-11-28: "grain halation mist ko hien dung"; the Z8 session's diagnosis).**
+  film-lab is display-referred: a pixel over display luma 0.80 is a light source at its full value. In daylight that
+  makes the sky the source: Bloom turned half of it white with a hard edge where it crossed 0.80, Halation (its glow
+  added on the source itself since film-lab 11-21) turned the whole sky orange, and the grain at H / 1080 drew the 35 mm
+  cell 11 px wide on the EOS M, a blotch at 100 %. On film halation and bloom come from scene light far above paper
+  white (lamps, the sun, speculars), added to the exposure before the film's curve, whose shoulder hides the glow on a
+  source that is already bright. Two changes, film-lab's radii, colours, weights and composite kept:
+  - **Sources from scene light** (`yl_light`). A frame developed from the raw (the Darkroom, the RAW develop) has it:
+    `wf_dev_prepare` puts the output luma of a neutral grey of the shot's 18 % x 2^(k / 4), k = 0 .. 23, through the
+    shot's own tables (the enc tables with the shoulder, the shift table of a shoulder I / D, the look's node) into
+    `wf_dev_stat lt_y`, with the first channel's clip; the frame carries it (`wf_frame lit`), the worker runs those
+    greys through the shot's colour pass too (the gather reads the coloured frame), and `yl_light` turns it into the
+    mask by luma: a smoothstep in scene light from the develop's white (1 / 0.18 over grey, `YL_SRC0`) to the sensor's
+    clip (0.18 x 2^3.3, `YL_SRC1`, or the shot's own clip when lower), the bloom from halfway (its hard start, as
+    film-lab's). The inverse of a flat run of the curve is its middle; per shot, once, integer only (a new table: 2048
+    levels; the same table again: nothing). A daylight sky two stops over grey is no longer a source; the sun, a lamp,
+    a clipped highlight are. `wf_lab_ref = 1` (`YL_REF_WHITE`, the Z8 prototype's "B") puts the ramp from half the
+    develop's white to its white instead, so a sky near white is a source too. On Canon the glow goes onto the
+    finished words, not into the exposure before the curve as on the Z8, so nothing takes it off a half source:
+    on the 5D2 JPEG sheets (11-28) the daylight sky went cream and the sunset bloomed a white patch round the sun again.
+    0 (`YL_REF_CLIP`) stays the default.
+    A source keeps film-lab's glow on itself. Leaving it out (each pixel x 1 - its own mask, tried 11-28) made the
+    result fall where the mask rises: on the 5D2 night lamps and the sun the disc went dull grey inside a bright ring,
+    the sun's path on the water a flat blob, sunlit leaves flat cream islands. With the glow on, the halo's soft
+    composite keeps a source under white and the bloom clips it there; a sky that is not a source has nothing to add
+    to itself.
+  - **A camera JPEG** has no scene light. `wf_shot.c` gives the Lab the table a nominal JPEG would have instead
+    (`wf_lit_jpeg`: the same greys through the sRGB curve, white at 1.0, the clip at white), run through the shot's
+    colour pass like the raw's: the sources are luma 0.86 .. 1, the bloom from ~0.92. `wf_lab_jsrc = 0` keeps
+    film-lab's display levels (the sky a source: orange, half white). Sheets 2026-11-28 (5D2 JPEGs, daylight sky and
+    sunset, 100 %): by the curve the sky keeps its colour and the sun a warm halo.
+  - **The grain in um of the film**, as the WindyFilm grain's pitch: the 3:2 frame's width is 36 mm (`WF_GRAIN_W`),
+    film-lab's 35 mm cell is drawn 15 um (`YL_CELL_UM`, the Yedlin grain's cluster), the other gauges and the clump
+    in film-lab's ratios, its amount, zones and chroma unchanged. EOS M: 8 mm 7.2 px, 16 mm 4.0, 35 mm 2.2, 65 mm 2.0
+    (5D2 7.9 / 4.3 / 2.3 / 2.0); the clump is 1 px. The 65 mm cell is 0.75 px (5D2 0.81): a pixel averages 1 / 0.75^2
+    of them, so its rms is x 0.75, drawn on the sample lattice's 2 px floor: sd on a mid grey 8 mm 1.9, 35 mm 1.7, 65 mm 0.63
+    levels (5D2 0.67), film-lab's own ~2 / ~0.7. `tools/lab_check.c` keeps film-lab's size for its reference runs (`LAB_GW` another;
+    `LAB_JSRC=1` the JPEG table, `LAB_REF` its ref).
 - **What the camera does differently**, each measured against the reference CLI (`tools/lab_check.sh`):
   - halation and bloom are blurred on grids of cell means, 1/8 (halation) and 1/16 (bloom), then interpolated per
     pixel pair; the blur variance is the reference's three-box Gaussian minus what the grid adds;
@@ -1739,9 +1777,14 @@ hold all three per gauge).
 
     | | 8 mm | 16 mm | 35 mm | 65 mm |
     |---|---|---|---|---|
-    | EOS M (3456 rows): cell px, d, period px | 38.2, 10, 2560 | 21.0, 6, 1536 | 11.4, 4, 1024 | 3.9, 2, 512 |
-    | 5D2 (3744 rows): cell px, d, period px | 41.3, 10, 2560 | 22.9, 6, 1536 | 12.3, 4, 1024 | 4.3, 2, 512 |
-    | strength gain (EOS M / 5D2) | 0.347 / 0.350 | 0.375 / 0.385 | 0.461 / 0.487 | 0.982 / 1.082 |
+    | EOS M (5184 px = 36 mm): cell px, d, period px | 7.2, 2, 512 | 4.0, 2, 512 | 2.16, 2, 512 | 2.0 (0.75), 2, 512 |
+    | 5D2 (5616 px = 36 mm): cell px, d, period px | 7.9, 2, 512 | 4.3, 2, 512 | 2.34, 2, 512 | 2.0 (0.81), 2, 512 |
+    | strength gain (EOS M / 5D2) | 0.344 / 0.342 | 0.367 / 0.362 | 0.439 / 0.425 | 0.339 / 0.367 |
+    | sd on a mid grey, levels (EOS M / 5D2) | 1.95 / 1.95 | 2.18 / 2.17 | 1.72 / 1.73 | 0.63 / 0.67 |
+
+    (11-28, cells in um; until then by H / 1080: EOS M 38.2 / 21.0 / 11.4 / 3.9 px, d 10 / 6 / 4 / 2, gains 0.347 /
+    0.375 / 0.461 / 0.982. The accuracy figures below were measured at film-lab's size, as `tools/lab_check.c` still
+    runs it.)
 - **Accuracy** (`tools/lab_check.sh`, the camera's code built for the host against the reference CLI on the same RGB
   input; EOS M frame unless noted). Glows: PSNR over the frame and the largest difference in levels:
 
@@ -1788,12 +1831,14 @@ hold all three per gauge).
   shoot memory while it is built.
 - **Checks.** `test.sh` FX:lab (both cameras): the glow composite against its formula in double (within 2 Q4 levels,
   the halo as it is below the knee, rising, never past white) and film-lab's sky edge (a bright sky against dark
-  leaves, 35 mm: 4 px inside the edge at least half the red the inside gets; the old composite gave +8 against +25),
+  leaves, 35 mm; 4 px inside the edge at least half the red the inside got), the light sources (a sky two stops over
+  grey and a lamp past the clip: on display levels the sky lights the leaves beside it, on scene light only the lamp,
+  from half the white the sky too; the lamp stays white; the same light again is kept, none goes back to film-lab's),
   config words, rows and keys, each glow alone and both on the disc frame
   (a red-orange halo, a glow in the light's colour, both more than either), halves = whole frame at the seam (EOS M;
   again with a white band over the frame's top: at most 12 levels apart over the YL_XF rows, as the TOP's halation and
   bloom rows round the seam are kept in blocks of their own; sharing one block put the band's glow into the BOT's first
-  rows), the rows' rules, 8 mm, the grain on a mid grey (8 mm sd 1.2 .. 3, 65 mm 0.35 .. 1.2), EXIF, steps, the config
+  rows), the rows' rules, 8 mm, the grain on a mid grey (8 mm sd 1.2 .. 3, 65 mm 0.35 .. 1.2; 11-28 ~1.9 / ~0.63), EXIF, steps, the config
   written back, the memory given back. The WindyFilm models bit-exact with the RAWB28 tree (6e7f700): `WF_SHOT_HASH`
   over SHOT, FX, FXAB, FX:bloom, MIST, MIST:levels, EXIF, STAGE, STAGE:dark, PRINT, PRINT:chain, PAPER, HS, RAWB and
   ROLL:dark, 167 shots, all the same (EOS M; the frame's post time fixed in the host build of the camera file for the
