@@ -14,7 +14,7 @@ for CAM in EOSM 5D2; do
     if [ $CAM = EOSM ]; then
         ML=/root/ml/expsim/mls; PLAT=EOSM.202; SYM=/mnt/f/MagicLatern/EOSM_FilmRoll/ML/modules/EOSM_202.sym
     else
-        ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=/mnt/f/MagicLatern/5D2_FilmRoll_A13/ML/modules/5D2_212.sym
+        ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=/mnt/f/MagicLatern/5D2_FilmRoll_A14/ML/modules/5D2_212.sym
     fi
     O=$W/build/arm_$CAM
     rm -rf $O; mkdir -p $O/build

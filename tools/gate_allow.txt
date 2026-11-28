@@ -9,7 +9,7 @@
 deny-ok Disable filmroll.mo
 # card folder names in the paths of the cameras' card .sym files (build.sh, tests)
 deny-ok EOSM_FilmRoll
-deny-ok 5D2_FilmRoll_A13
+deny-ok 5D2_FilmRoll_A14
 #
 # ---- ELF / toolchain section names (every GCC object has them)
 str .ARM.attributes

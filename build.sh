@@ -30,7 +30,7 @@ S=$R/src
 case $CAM in
   EOSM) ML=/root/ml/expsim/mls; PLAT=EOSM.202; SYM=/mnt/f/MagicLatern/EOSM_FilmRoll/ML/modules/EOSM_202.sym
         SYMMD5=09ccc47d0d386b04d1b28cce27d9a1e1; CAMDEF=; CAMSRC=wf_cam_eosm.c ;;
-  5D2)  ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=/mnt/f/MagicLatern/5D2_FilmRoll_A13/ML/modules/5D2_212.sym
+  5D2)  ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=/mnt/f/MagicLatern/5D2_FilmRoll_A14/ML/modules/5D2_212.sym
         SYMMD5=aa702ecc013bac65af03150043ea64ca; CAMDEF=-DWF_BUILD_5D2; CAMSRC=wf_cam_5d2.c ;;
   *) echo "CAM must be EOSM or 5D2"; exit 2 ;;
 esac

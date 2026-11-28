@@ -104,7 +104,7 @@ Deny input: the old module's binary (path assembled inside the script, read only
 - strings >= 6 chars of the old binary found in our .mo / packs: allowed only via `tools/gate_allow.txt` sections
   (`str`: ELF section names, ML module API words, format strings, English / Canon words, public film stock names) or
   when the string is a core .sym name or a run of one character. `deny-ok` lines (exact coexistence texts:
-  "Disable filmroll.mo", the card folder names `EOSM_FilmRoll`, `5D2_FilmRoll_A13`) are cut out before any check.
+  "Disable filmroll.mo", the card folder names `EOSM_FilmRoll`, `5D2_FilmRoll_A14`) are cut out before any check.
 - 32-byte windows of allocated PROGBITS equal to the old binary's, ignoring windows where one byte value fills >= 28 of
   32 (zero / fill runs).
 - deny words (case-blind: author name, FILMCAN, FILMROLL, DER file names, Genesis names) in `src/ tools/ films/ cans/
