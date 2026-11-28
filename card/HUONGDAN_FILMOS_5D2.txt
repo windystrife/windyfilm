@@ -1,5 +1,7 @@
 HƯỚNG DẪN THỬ FILM OS (modernUI M1 - M5 + Lab) TRÊN 5D MARK II
 =============================================================
+Thẻ M5LAB2, 28/11/2026, nhánh modernUI: thẻ M5LAB + labfx 565c4d4 (Lab mới: nguồn sáng theo
+ánh sáng của cảnh, hạt theo µm của phim).
 Thẻ M5LAB, 22/11/2026, nhánh modernUI 4c840ab: thẻ M5 + labfx 748001d (Lab, Darkroom giữ được
 khi Screen Off, tên ống kính trên bản in, sửa PLAY sau khi tráng).
 Thẻ M5, 21/11/2026, nhánh modernUI (từ RAWB28). CHƯA chạy trên máy thật lần nào.
@@ -45,6 +47,16 @@ Thẻ M5LAB thêm gì (so với thẻ M5)
 - Tên ống kính: 5D2 không ghi tên ống kính vào chỗ EXIF thường đọc, nên module đọc nó từ phần
   riêng của Canon trong file (vd "EF50mm f/1.8 STM"). Ống kính máy chỉ biết tiêu cự (chỉ ghi
   "35mm", "24-105mm") thì bỏ tên.
+
+Thẻ M5LAB2 thêm gì (so với thẻ M5LAB)
+- Lab mới (labfx 565c4d4, lỗi "grain halation mist ko hiện đúng"):
+  - Halation và Bloom Lab chỉ lấy nguồn ở chỗ thật sự sáng trong cảnh (đèn, mặt trời, chỗ lóa,
+    vùng cháy sáng), đo theo ánh sáng của RAW khi tráng. Trời ban ngày không còn là nguồn: Bloom
+    không còn làm trắng nửa bầu trời, Halation không còn nhuộm trời màu cam.
+  - JPEG máy làm ngay lúc chụp (không qua Darkroom): nguồn là vùng gần trắng của JPEG.
+  - Hạt Lab có cỡ theo µm của phim (như hạt WindyFilm), không còn to theo chiều cao ảnh: 35 mm
+    khoảng 2 px (trước là 11 px, thành vệt), 8 mm khoảng 7-8 px, 65 mm mịn nhất.
+  - Bán kính, màu và độ mạnh của quầng giữ như film-lab. Các hàng Lab trên film OS không đổi.
 
 Phím
 - Home: joystick lên / xuống giữa 4 ô và dải look; trái / phải trong dải look; xoay bánh xe
@@ -120,6 +132,20 @@ r. (M5LAB) Screen Off: trong Darkroom nút góc trên phải = Screen Off, trán
 s. (M5LAB) Tên ống kính: gắn EF 50mm f/1.8 STM, PRINT Frame White, Info On + roll, tráng cuộn
    3 kiểu. Dòng thông số dưới bản in (mở trong ROLLS/ROLL00n trên máy tính) phải có
    "EF50mm f/1.8 STM". Thử thêm một ống kính khác nếu có.
+t. (M5LAB2) Lab mới. Grain, Halation, Bloom = Lab, Gauge 35 mm. Nạp cuộn 3 kiểu, chụp:
+   (1) cảnh ban ngày có trời và cây (lá sát nền trời sáng), (2) một tấm có đèn bật hoặc chỗ lóa
+   (bóng đèn, mặt trời phản chiếu trên nước / kim loại), (3) tuỳ ý. Tráng. Mở bản in trong
+   ROLLS/ROLL00n trên máy tính, xem 100 %:
+   1. Trời giữ màu: không trắng xoá một mảng, không ngả cam; mép lá sát trời không có viền cam.
+   2. Đèn / chỗ lóa có quầng ấm (halation) và lóa nhẹ (bloom); bản thân đèn vẫn trắng, không
+      xám đục giữa một vòng sáng.
+   3. Hạt mịn, đều (khoảng 2 px ở 35 mm), không thành vệt to. Nếu muốn so: một cuộn khác với
+      Gauge 8 mm thì hạt to hơn rõ, 65 mm mịn nhất.
+   4. Ngoài cuộn (chụp thường, JPEG có look), Lab bật, chụp cảnh có trời: trời không trắng
+      xoá, không cam.
+   Log vẫn như thẻ M5LAB: "dark: look ready ... halation lab + bloom lab, grain lab". Thẻ này
+   không thêm dòng log cho nguồn sáng, nên phải xem bằng ảnh. Ghi lại thời gian tráng mỗi kiểu;
+   gửi bản in của 3 tấm (và CR2 gốc nếu được) để so.
 
 Gửi lại
 - ML/LOGS/WINDYFLM.LOG sau khi thử, chép lên share Anh vào thư mục log_m5_5d2.
@@ -128,4 +154,4 @@ Gửi lại
   rồi "ui: contact sheet: ROLLnnn, n frames" (giờ ở đầu hai dòng này cho biết contact sheet
   dựng mất bao lâu), "no memory" (nếu có: thiếu bộ nhớ), "ui: Prints -> Canon's PLAY" (bước k),
   "Canon's file list read again" (bước q), "ui: 5D2: gui mode" (bước r). Thẻ M5LAB: thư mục
-  log_m5lab_5d2.
+  log_m5lab_5d2; thẻ M5LAB2: log_m5lab2_5d2 (cùng bản in của bước t).

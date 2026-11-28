@@ -1,5 +1,7 @@
 HƯỚNG DẪN THỬ FILM OS (modernUI M1 - M5 + Lab) TRÊN EOS M
 =========================================================
+Thẻ M5LAB2, 28/11/2026, nhánh modernUI: thẻ M5LAB + labfx 565c4d4 (Lab mới: nguồn sáng theo
+ánh sáng của cảnh, hạt theo µm của phim).
 Thẻ M5LAB, 22/11/2026, nhánh modernUI 4c840ab: thẻ M5 + labfx 748001d (Lab, sửa PLAY sau khi
 tráng). Thẻ M5, 21/11/2026, nhánh modernUI (từ RAWB28). CHƯA chạy trên máy thật lần nào.
 Mọi thứ khác (Roll, Darkroom, phim, cube) giống thẻ PLAYFIX: xem HUONGDAN_DARKROOM_EOSM.txt.
@@ -36,6 +38,16 @@ Thẻ M5LAB thêm gì (so với thẻ M5)
   in ngay, không cần tắt máy hay rút thẻ. Chỉ khi việc đó không làm được thì lần PLAY đầu tiên
   (bấm ở LiveView, trên Home hay trong Prints) hiện hộp "PLAY may miss new prints: / Card out
   and in, or power off/on" 3 giây, rồi PLAY vẫn mở.
+
+Thẻ M5LAB2 thêm gì (so với thẻ M5LAB)
+- Lab mới (labfx 565c4d4, lỗi "grain halation mist ko hiện đúng"):
+  - Halation và Bloom Lab chỉ lấy nguồn ở chỗ thật sự sáng trong cảnh (đèn, mặt trời, chỗ lóa,
+    vùng cháy sáng), đo theo ánh sáng của RAW khi tráng. Trời ban ngày không còn là nguồn: Bloom
+    không còn làm trắng nửa bầu trời, Halation không còn nhuộm trời màu cam.
+  - JPEG máy làm ngay lúc chụp (không qua Darkroom): nguồn là vùng gần trắng của JPEG.
+  - Hạt Lab có cỡ theo µm của phim (như hạt WindyFilm), không còn to theo chiều cao ảnh: 35 mm
+    khoảng 2 px (trước là 11 px, thành vệt), 8 mm khoảng 7-8 px, 65 mm mịn nhất.
+  - Bán kính, màu và độ mạnh của quầng giữ như film-lab. Các hàng Lab trên film OS không đổi.
 
 Phím
 - Home: UP / DOWN giữa 4 ô và dải look; LEFT / RIGHT trong dải look; xoay vòng đổi giá trị
@@ -95,6 +107,20 @@ p. (M5LAB) PLAY sau khi tráng, như bước an của HUONGDAN_DARKROOM_EOSM.txt
    N ms". Nếu thấy "Canon's file list not read again (...)": lần PLAY đầu tiên hiện hộp nhắc
    một lần (vào từ Home / Prints thì log thêm "ui: Canon's PLAY may miss the new prints:
    said"); gửi log, rút thẻ ra cắm lại để PLAY thấy bản in.
+q. (M5LAB2) Lab mới. Grain, Halation, Bloom = Lab, Gauge 35 mm. Nạp cuộn 3 kiểu, chụp:
+   (1) cảnh ban ngày có trời và cây (lá sát nền trời sáng), (2) một tấm có đèn bật hoặc chỗ lóa
+   (bóng đèn, mặt trời phản chiếu trên nước / kim loại), (3) tuỳ ý. Tráng. Mở bản in trong
+   ROLLS/ROLL00n trên máy tính, xem 100 %:
+   1. Trời giữ màu: không trắng xoá một mảng, không ngả cam; mép lá sát trời không có viền cam.
+   2. Đèn / chỗ lóa có quầng ấm (halation) và lóa nhẹ (bloom); bản thân đèn vẫn trắng, không
+      xám đục giữa một vòng sáng.
+   3. Hạt mịn, đều (khoảng 2 px ở 35 mm), không thành vệt to. Nếu muốn so: một cuộn khác với
+      Gauge 8 mm thì hạt to hơn rõ, 65 mm mịn nhất.
+   4. Ngoài cuộn (chụp thường, JPEG có look), Lab bật, chụp cảnh có trời: trời không trắng
+      xoá, không cam.
+   Log vẫn như thẻ M5LAB: "dark: look ready ... halation lab + bloom lab, grain lab". Thẻ này
+   không thêm dòng log cho nguồn sáng, nên phải xem bằng ảnh. Ghi lại thời gian tráng mỗi kiểu;
+   gửi bản in của 3 tấm (và CR2 gốc nếu được) để so.
 
 Gửi lại
 - ML/LOGS/WINDYFLM.LOG sau khi thử, chép lên share Anh vào thư mục log_m5_eosm.
@@ -102,4 +128,5 @@ Gửi lại
   Fnn, k colours" (mỗi bản in), "ui: contact sheet ROLLnnn" rồi "ui: contact sheet: ROLLnnn,
   n frames" (giờ ở đầu hai dòng này cho biết contact sheet dựng mất bao lâu), "no memory"
   (nếu có: thiếu bộ nhớ), "ui: Prints -> Canon's PLAY" (bước i), "Canon's file list read
-  again" (bước p). Thẻ M5LAB: thư mục log_m5lab_eosm.
+  again" (bước p). Thẻ M5LAB: thư mục log_m5lab_eosm; thẻ M5LAB2: log_m5lab2_eosm (cùng bản in
+  của bước q).
