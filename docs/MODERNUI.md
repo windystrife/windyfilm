@@ -521,6 +521,15 @@ Cards are built only on the owner's word.
      only `windyflm.mo`, `README_WINDYFILM.txt` and the two step lists per camera differ. HUONGDAN_FILMOS: EOS M steps
      o-p, 5D2 p-s (Lab rows and notes, PLAY right after the Darkroom from Canon's and the film OS's ways, the 5D2
      Darkroom through Screen Off, the lens name on the print). Logs to `log_m5lab_eosm` / `log_m5lab_5d2`.
+   - **Third merge (labfx 565c4d4, 28 Nov):** clean, the same change as 565c4d4 (patch-id equal). The Lab glows take
+     their sources from the develop's scene light (the camera JPEG from a nominal sRGB table), the Lab grain cell is in
+     um of the film. The film OS rows are unchanged and still say the truth: `WF_HALO_RUN` / `WF_BLOOM_RUN` and
+     `WF_GAUGE_CLASSIC` (WindyFilm models at 8 mm as 16 mm) did not change, only what the Lab draws.
+   - **Cards M5LAB2 (28 Nov 2026, the owner's word through the top session):** `F:\MagicLatern\EOSM_WindyFilm_M5LAB2`
+     and `5D2_WindyFilm_M5LAB2` (and on the share), the M5 recipe. HUONGDAN_FILMOS: EOS M step q, 5D2 step t (a
+     daylight frame with sky and trees, a lamp or specular, the grain size, a camera JPEG outside a roll); the log line
+     is the M5LAB one, so the prints are the check. Logs to `log_m5lab2_eosm` / `log_m5lab2_5d2`. build.sh now reads
+     the 5D2 `.sym` from `5D2_FilmRoll_A14` (A13 is gone from F:; same core pair).
 6. **M6: Polish.**
    - The Darkroom's top bar in the film OS style (safelight theme kept).
    - Boot straight to the HUD with the roll toast.
