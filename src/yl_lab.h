@@ -20,7 +20,10 @@
  *     weights' root sum of squares, R G B on their shifted lattices, the clump blur, the strength gain of the 800-row
  *     preview) on a periodic lattice of P x P cells: its 256 x 256 samples of that period are computed once per gauge
  *     with the exact kernel per axis, a pixel mixes the four round it (within ~3 % rms of the exact field, the lost
- *     variance put back), at a random offset per shot; the period is 512 .. 2560 px; the lattice's turn is left out.
+ *     variance put back), at a random offset per shot; the period is 512 px (YL_TS x d); the lattice's turn is left out;
+ *     its cell in um of the film (YL_CELL_UM), not film-lab's H / 1080;
+ *   - the light sources (yl_light): from the develop's scene light on a frame developed from the raw, a nominal JPEG's
+ *     (wf_shot.c) or film-lab's display levels on a camera JPEG.
  * film-lab's tone stages before the bloom are not on the camera (the film's own table does that part). */
 #ifndef YL_LAB_H
 #define YL_LAB_H
@@ -38,6 +41,12 @@
 #define YL_BOTTOM 2
 #define YL_BLK    64             /* apply: words per block of yl_ctx.blk */
 #define YL_GE     544            /* apply, the soft glow: exp table steps of 1/64 (past 8.5 the glow rounds to white) */
+#define YL_LN     24             /* scene light (yl_light): samples a quarter stop apart (64 enc steps) from the shot's grey */
+#define YL_SRC0   633            /* the develop's white, 1 / 0.18 over grey (2.47 stops x 256) */
+#define YL_SRC1   845            /* the sensor's clip of a normal exposure, 0.18 x 2^3.3 (wf_dev.c's default) */
+#define YL_REF_CLIP  0           /* yl_light ref: a source from the develop's white to the clip (YL_SRC1 at most) */
+#define YL_REF_WHITE 1           /*   from half the develop's white to its white (the clip when lower) */
+#define YL_CELL_UM 15            /* grain: film-lab's 35 mm cell drawn this size on the film (um, the Yedlin grain's cluster) */
 
 typedef struct {
     int hal, bloom;              /* 1 = on */
@@ -82,6 +91,12 @@ typedef struct {
     int klmax;                   /* the largest kl (the bloom's k at black), Q15 */
     int hy, hu, hv;              /* the halo colour's Y / U / V, Q4 levels per unit halo (Q15) */
     int lmin;                    /* gather: a word whose Y + lofs stays under this has no layer and no bloom */
+    /* the light sources (yl_light): the mask by luma above (mtab, bthr) from film-lab's display levels or the develop's
+     * scene light */
+    int lit;                     /* 0 = film-lab's display levels, 1 = scene light (lity, lclip) */
+    uint16_t lity[YL_LN];        /* the scene light the masks were built from */
+    int lclip, lref, bthr0;      /* its clip (enc steps over grey) and ref; film-lab's bloom start (quarter levels) */
+    uint16_t mdisp[2048];        /* film-lab's source mask by luma in eighth levels, Q15 (yl_light(g, 0)) */
     /* buffers (one block from yl_mem_bytes) */
     uint16_t *P, *BL, *BG, *T;   /* 1/8: layer mean, local and global glow (Q15), blur temp */
     uint16_t *HI, *TB, *AC;      /* 1/16, 3 channels interleaved: bloom layer mean, blur temp, glow (Q4 levels) */
@@ -114,6 +129,16 @@ void yl_build2(yl_ctx *g, int y_begin, int y_end, int mode);
 void yl_apply_chunk(yl_ctx *g, uint32_t *words, int npix, int x0, int y);
 /* the halo's soft composite on one channel, Q4 levels (v <= 4080, a >= 0): what yl_apply_chunk adds (for the tests) */
 int  yl_glow(const yl_ctx *g, int v, int a);
+/* which pixels are light sources (before the gather, once per frame; the same input again costs nothing):
+ *   y = 0: film-lab's levels on the finished image (display luma 0.74 .. 0.86, bloom from 0.80): a camera JPEG;
+ *   y[k]: the frame's luma (x 256, full-range levels) of a neutral grey x 2^(k / 4) (64 enc steps, 256 per octave),
+ *         k = 0 .. YL_LN - 1, clip the sensor's clip over that grey (enc steps): a frame developed from the raw. A source
+ *         is then a smoothstep in scene light, the bloom from halfway: ref YL_REF_CLIP from the develop's white (YL_SRC0)
+ *         to the clip (YL_SRC1 at most: lamps, the sun, clipped highlights), YL_REF_WHITE from half the develop's white
+ *         to its white (the clip when lower: a sky near white too).
+ * The composite is film-lab's either way: a source takes its glow too (11-28: leaving it out on the finished image put
+ * a bright ring round a dull lamp; the halo's soft composite keeps a source under white). */
+void yl_light(yl_ctx *g, const uint16_t *y, int clip, int ref);
 
 /* grain: a tile of YL_TS x YL_TS x 3 int8 (per tile row: Y, U, V planes: the field's samples over one period of lp px)
  * and a row of that period (int16 Y per pixel, U and V per word) in the caller's memory (YL_GBYTES), built once per
@@ -132,7 +157,8 @@ typedef struct {
 
 #define YL_GBYTES   (YL_TS * YL_TS * 3 + YL_LPMAX * 2 + YL_LPMAX * 2)
 #define YL_GSCRATCH (5 * YL_TS * YL_TS * 2 + YL_TS * YL_GT * 4 + YL_TS * 2 + 4 * YL_TS * 8)
-int  yl_grain_init(yl_grain *g, int gauge, int H, int bw, void *tile_mem, void *scratch);
+/* W36: the frame's pixels across 36 mm of film (the 35 mm frame's width; the gauges differ by film-lab's cells) */
+int  yl_grain_init(yl_grain *g, int gauge, int W36, int bw, void *tile_mem, void *scratch);
 void yl_grain_shot(yl_grain *g, uint32_t seed);
 void yl_grain_row(yl_grain *g, uint32_t *words, int npix, int x0, int y);
 

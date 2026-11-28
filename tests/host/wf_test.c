@@ -1287,6 +1287,66 @@ static void t_fx_lab_glow(void)
     free(mem);
     free(g);
 }
+/* the light sources (11-28, yl_light): a frame developed from the raw names them by scene light (a develop's grey a
+ * quarter stop apart -> luma), a camera JPEG by film-lab's display levels. A bright sky (luma 200, ~2 stops over grey
+ * on this curve) next to leaves, and a lamp (255, past the clip) in the leaves: on display levels the sky is a source
+ * (0.78: the ramp 0.74 .. 0.86) and the leaves by it get red; on scene light from the develop's white to the clip
+ * (YL_REF_CLIP) only the lamp is one; from half the white to the white (YL_REF_WHITE) the sky half a source too */
+static void t_fx_lab_light(void)
+{
+    const int W = 320, H = 544, edge = 160, lx = 240, ly = 272;
+    yl_params lp = { 1, 1, 2 };                  /* both glows, 35 mm */
+    yl_ctx *g = malloc(sizeof *g);
+    void *mem = malloc(yl_mem_bytes(W, H, 1, 1));
+    uint32_t *f = malloc((size_t)W * H * 2), *o = malloc((size_t)W * H * 2);
+    uint16_t lt[YL_LN];
+    for (int k = 0; k < YL_LN; k++)              /* grey 118, rising to 254 at +3.25 stops (k 13), flat past it */
+        lt[k] = (uint16_t)((k < 13 ? 118 * 256 + (136 * 256 * k) / 13 : 254 * 256));
+    yl_init(g, &lp, W, H, mem);
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x += 2) {
+            int lamp = x >= lx - 8 && x < lx + 8 && y >= ly - 8 && y < ly + 8;
+            f[(y * W + x) / 2] = lamp ? word(0, 255, 0, 255) : x < edge ? word(0, 200, 0, 200) : word(0, 60, 0, 60);
+        }
+    int dsky[3], dlamp[3], on[3], bt[3];
+    for (int m = 0; m < 3; m++) {
+        yl_light(g, m ? lt : 0, 845, m == 2 ? YL_REF_WHITE : YL_REF_CLIP);
+        bt[m] = g->bthr;
+        memcpy(o, f, (size_t)W * H * 2);
+        yl_begin_frame(g);
+        for (int y = 0; y < H; y++) yl_gather_chunk(g, o + y * W / 2, W, 0, y);
+        yl_build(g, 0, H, YL_WHOLE);
+        for (int y = 0; y < H; y++) yl_gather2_chunk(g, o + y * W / 2, W, 0, y);
+        yl_build2(g, 0, H, YL_WHOLE);
+        for (int y = 0; y < H; y++) yl_apply_chunk(g, o + y * W / 2, W, 0, y);
+        int rs = 60 * W / 2, rl = ly * W / 2;        /* leaves 4 px right of the sky edge (far from the lamp); by the lamp */
+        dsky[m] = fx_r_of(o[rs + edge / 2 + 2]) - fx_r_of(f[rs + edge / 2 + 2]);
+        dlamp[m] = fx_r_of(o[rl + (lx + 12) / 2]) - fx_r_of(f[rl + (lx + 12) / 2]);
+        on[m] = WY0(o[rl + lx / 2]) - 255;
+    }
+    printf("INFO Lab light sources (display / scene to the clip / scene to the white): leaves by the sky %+d %+d %+d, by the"
+           " lamp %+d %+d %+d, on the lamp %+d %+d %+d, bloom start %d %d %d (quarter levels)\n", dsky[0], dsky[1], dsky[2],
+           dlamp[0], dlamp[1], dlamp[2], on[0], on[1], on[2], bt[0], bt[1], bt[2]);
+    chk(dsky[0] > 5 && dsky[1] == 0 && dlamp[1] > 5 && on[1] == 0 && bt[1] > bt[0],
+        "Lab light sources: on display levels the bright sky lights the leaves (%+d), on scene light only the lamp (sky %+d,"
+        " lamp %+d, on it %+d; bloom from %d, display %d)", dsky[0], dsky[1], dlamp[1], on[1], bt[1], bt[0]);
+    chk(dsky[2] > 0 && dlamp[2] > 5 && on[2] == 0 && bt[2] < bt[1],
+        "Lab light sources, ref white: the sky two stops over grey lights the leaves too (%+d), the lamp (%+d, on it %+d),"
+        " bloom from %d", dsky[2], dlamp[2], on[2], bt[2]);
+    yl_light(g, lt, 845, YL_REF_CLIP);           /* back to the clip ref: rebuilt */
+    int b1 = g->bthr;
+    g->bthr = -1;
+    yl_light(g, lt, 845, YL_REF_CLIP);           /* the same light again: kept (no rebuild) */
+    chk(g->lit == 1 && g->bthr == -1 && b1 == bt[1], "Lab light sources: the same light again is kept (bloom start %d, %d)",
+        g->bthr, b1);
+    g->bthr = b1;
+    yl_light(g, 0, 0, 0);                        /* back to film-lab's levels */
+    chk(!g->lit && g->bthr == bt[0], "Lab light sources: back to display levels (bloom start %d)", g->bthr);
+    free(o);
+    free(f);
+    free(mem);
+    free(g);
+}
 static void t_fx_lab(void)
 {
     struct pk e[] = { { fC, 0, tab_make(0, 0, 0, 0) } };
@@ -1294,6 +1354,7 @@ static void t_fx_lab(void)
     double rvh, rvb, rvhb, sd, sd8, sd65, cm;
     char tb[200];
     t_fx_lab_glow();
+    t_fx_lab_light();
     pack_write(e, 1, 0);
     put_cfg("film=%d\noutput=film\ngrain=lab\nhalation=lab\nbloom=lab\ngauge=8\nmist=off\n", wf_films[fC].id);
     wf_fx_retry_ms = 500;
@@ -1408,8 +1469,8 @@ static void t_fx_lab(void)
     wf_halo = 0;
 
     /* the grain alone on a mid grey (its zone weights peak there): film-lab's strength at full size is ~2 levels sd at
-     * 8 mm and ~0.7 at 65 mm (amount 50 / 15, the 800-row gain); no mean shift beyond the draw (the 300 x 300 px corner
-     * holds ~60 of the 8 mm grain's 38 px cells: its mean has an sd of ~0.25 levels) */
+     * 8 mm and ~0.7 at 65 mm (amount 50 / 15, the 800-row gain); no mean shift beyond the draw. 11-28: cells in um of
+     * the film (8 mm ~7 px, 35 mm ~2.2 px; 65 mm 0.75 px, under a pixel: its rms x 0.75) */
     for (int i = 0; i < NW; i++) in[i] = word(0, 128, 0, 128);
     memcpy(ref, in, NW * 4);
     ref_film(ref, NW, tabs[fC][0], flags_of(fC, 1));

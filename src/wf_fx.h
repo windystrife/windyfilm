@@ -113,6 +113,8 @@ void wf_fx_build(int kind);
 int  wf_fx_lab(void);                                    /* worker, under a published key: the halation stage is the Lab one
                                                             (it gathers after the colour pass, not before) */
 int  wf_fx_two(void);                                    /* the Lab stage with both glows: a read-only gather2 pass + build2 */
+void wf_fx_light(const uint16_t *y, int clip, int ref);  /* worker, before the Lab gather: its light sources (yl_light; y =
+                                                            wf_frame lit through the colour pass, WF_LIT_N, or 0) */
 void wf_fx_gather2(const uint32_t *w, int nw, int x0, int y);
 void wf_fx_build2(int kind);
 void wf_fx_apply(uint32_t *w, int nw, int x0, int y);

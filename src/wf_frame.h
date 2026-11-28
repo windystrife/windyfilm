@@ -62,7 +62,13 @@ struct wf_frame {
        above), the last piece up to h; seg[0].y = 0 and data = seg[0].p. 0 = data holds every row (all other frames) */
     uint8_t  nseg;
     const struct wf_fseg *seg;
+    /* a frame developed from the raw (devd, RAW develop): the develop's scene light for the Lab glows' sources
+       (wf_dev_stat lt_y: the output luma x 256 of the shot's grey x 2^(k / 4), WF_LIT_N entries; lit_clip the sensor's
+       clip over that grey, enc steps). 0 = none: a camera JPEG, the Lab glows read film-lab's display levels */
+    const uint16_t *lit;
+    int      lit_clip;
 };
+#define WF_LIT_N 24                              /* = WF_DEV_LN = YL_LN */
 
 /* the frame's words for the UYVY8 path (pitch == 2 * w for every Canon L frame we hook) */
 static inline uint32_t *wf_frame_words(const struct wf_frame *f) { return (uint32_t *)f->data; }

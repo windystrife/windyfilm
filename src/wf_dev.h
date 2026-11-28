@@ -58,6 +58,7 @@
 #define WF_DEV_XONE   16384                      /* kernel linear Q14: 1.0 = JPEG white (sRGB decode) */
 #define WF_DEV_XMAX   ((1 << 24) - 1)            /* 1024.0 (the tables saturate at 128.0, above every log curve's 1.0) */
 #define WF_DEV_NENC   4352                       /* CLZ index of x in 0 .. WF_DEV_XMAX */
+#define WF_DEV_LN     24                         /* wf_dev_stat lt_y: scene light samples, a quarter stop apart */
 #define WF_DEV_BSTR   1152                       /* nodes per blue slab: 33 x 33 + padding, so that the word stride of
                                                     blue (2304 = 9 << 8) is an ARM immediate */
 #define WF_DEV_BLK    32                         /* highlight map block, px */
@@ -149,6 +150,11 @@ struct wf_dev_stat {
     int      ro_ytop;                            /* the look's white the shoulder ends on, 256 Y' */
     int      hue;                                /* WF_DEV_HUE_* this shot's shoulder took (A when roll is 0) */
     int      ro_ms;                              /* the shoulder's per-shot tables, ms (j.ms; 0 without a clock) */
+    /* the scene light (wf_frame lit, the Lab glows' light sources): the output luma (Y' x 256) of a neutral grey of
+       the shot's 18 % x 2^(k / 4) (enc index ro_grey + 64 k) through this shot's tables (the look, its shoulder) */
+    uint16_t lt_y[WF_DEV_LN];
+    int      lt_clip;                            /* the first channel's clip over that grey, enc steps */
+    int      lt_ok;                              /* 1 = filled (every develop but LOG's) */
 };
 
 /* ------------------------------------------------------------------ load time (wf_task) */

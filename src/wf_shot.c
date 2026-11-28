@@ -955,6 +955,47 @@ static uint32_t wf_fx_shots, wf_half_seed;
  * publish a wanted key, films only); a BOT repeats its TOP with the same seed. */
 static void wf_nop_words(uint32_t *p, int n, int arg) { (void)p; (void)n; (void)arg; }   /* RAW develop: colour done */
 
+/* the Lab glows' light sources (11-28): a frame developed from the raw carries the develop's scene light (wf_frame
+ * lit: the output luma of neutral greys a quarter stop apart); the gather reads the coloured frame, so the greys go
+ * through this shot's colour pass too (the two 8-bit levels round each, mixed by its fraction). 0 = none: a camera
+ * JPEG, film-lab's display levels */
+static uint32_t wf_lit_w[2 * WF_LIT_N];
+static uint16_t wf_lit_y[WF_LIT_N];
+/* a camera JPEG's scene light as the standard curve gives it (sRGB of 0.18 x 2^(k / 4), white at 1 / 0.18 over grey =
+ * 633 enc steps, nothing over it): its light sources are then the half stop under white (luma 0.86 .. 1) */
+static const uint16_t wf_lit_jpeg[WF_LIT_N] = { 30117, 32641, 35354, 38270, 41404, 44773, 48394, 52286, 56470, 60967,
+                                                65280, 65280, 65280, 65280, 65280, 65280, 65280, 65280, 65280, 65280,
+                                                65280, 65280, 65280, 65280 };
+#define WF_LIT_JCLIP 633
+int wf_lab_jsrc = 1;                             /* camera JPEGs: 1 = sources by the standard curve (wf_lit_jpeg), 0 = by
+                                                    film-lab's display levels (luma 0.74 .. 0.86, the bloom from 0.80) */
+int wf_lab_ref = 0;                              /* where a source starts (yl_light ref): 0 = from the develop's white to the
+                                                    sensor's clip, 1 = from half the develop's white to its white */
+static const uint16_t *wf_lit_through(const struct wf_frame *f, wf_words_fn *fn, int arg, int *clip)
+{
+    const uint16_t *lt = f->lit;
+    *clip = f->lit_clip;
+    if (!lt) {
+        if (!wf_lab_jsrc)
+            return 0;
+        lt = wf_lit_jpeg;
+        *clip = WF_LIT_JCLIP;
+    }
+    if (fn == wf_nop_words)
+        return lt;
+    for (int k = 0; k < WF_LIT_N; k++) {
+        uint32_t y0 = lt[k] >> 8, y1 = y0 < 255 ? y0 + 1 : 255;
+        wf_lit_w[2 * k] = y0 << 8 | y0 << 24;
+        wf_lit_w[2 * k + 1] = y1 << 8 | y1 << 24;
+    }
+    fn(wf_lit_w, 2 * WF_LIT_N, arg);
+    for (int k = 0; k < WF_LIT_N; k++) {
+        int a = (wf_lit_w[2 * k] >> 8) & 255, b = (wf_lit_w[2 * k + 1] >> 8) & 255;
+        wf_lit_y[k] = (uint16_t)((a << 8) + (b - a) * (lt[k] & 255));
+    }
+    return wf_lit_y;
+}
+
 static void wf_colour_fx(const struct wf_frame *f, int bot, const struct wf_look *lk, wf_words_fn *fn, int arg)
 {
     uint32_t *buf = wf_frame_words(f);
@@ -1019,6 +1060,11 @@ static void wf_colour_fx(const struct wf_frame *f, int bot, const struct wf_look
     uint32_t th = 0, tg = 0, tm = 0, t, t2;
     int lab = (fx & WF_FX_HAL) && wf_fx_lab();  /* the Lab stage gathers the coloured frame (film-lab works on the finished
                                                    image); the WindyFilm one the camera's words before our colour pass */
+    if (lab) {
+        int lc;
+        const uint16_t *lt = wf_lit_through(f, fn, arg, &lc);
+        wf_fx_light(lt, lc, wf_lab_ref);
+    }
     if (fx & WF_FX_MST) {                        /* the mist's low-res light map: every 2nd row of this request */
         t = wf_us();
         for (int r = 0, o = 0; o < nw; r++, o += wpr)

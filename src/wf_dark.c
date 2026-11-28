@@ -2729,6 +2729,8 @@ static int dk_frame(int i, const struct wf_look *lk, int src, int *bytes)
     fr.nseg = (uint8_t)M.nseg;                   /* a split frame: the worker reads its rows through the pieces */
     fr.seg = M.nseg ? M.seg : 0;
     fr.dev_ev8 = wf_dk_ev8(dk_inf.iso, dk_inf.et_n, dk_inf.et_d, dk_inf.fn_n, dk_inf.fn_d);   /* the shot's EV, not the dials' now */
+    fr.lit = st.lt_ok ? st.lt_y : 0;             /* the Lab glows' sources from this develop's scene light (11-28) */
+    fr.lit_clip = st.lt_clip;
     int status = -1, tries = 0;
     for (;;) {
         fr.t_post = get_ms_clock();

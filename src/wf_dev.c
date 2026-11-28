@@ -1486,6 +1486,49 @@ static void wf_dv_roll(struct wf_dv_ctx *c, const int32_t m[3], struct wf_dev_st
     st->ro_ytop = ytop;
 }
 
+/* the x (Q14) at enc index i: wf_dv_idx's inverse (the bottom of its step) */
+static uint32_t wf_dv_xof(int i)
+{
+    if (i < 512)
+        return (uint32_t)(i < 0 ? 0 : i);
+    int s = (i >> 8) - 1;
+    return (uint32_t)(i - (s << 8)) << s;
+}
+
+/* st->lt_*: the scene light the Lab glows take their sources from (wf_frame lit, yl_light): a neutral grey of the shot's
+ * 18 % (after the LUT EI, as ro_grey) x 2^(k / 4) through this shot's own tables - the enc tables with the shoulder
+ * when it is in, the shift table of a shoulder I / D, the look's node - to its output luma; and the first clip */
+static void wf_dv_light(struct wf_dv_ctx *c, const int32_t m[3], int sh, struct wf_dev_stat *st)
+{
+    const struct wf_dev_tabs *t = c->t;
+    const uint32_t *E = c->enc;
+    int32_t mn = m[0];
+    for (int k = 1; k < 3; k++)
+        if (m[k] < mn) mn = m[k];
+    int64_t x1 = ((int64_t)c->cl * mn >> 18) * t->gain >> 16;
+    if (x1 > WF_DEV_XMAX) x1 = WF_DEV_XMAX;
+    int ig = wf_dv_idx((uint32_t)(((int64_t)2949 * t->gain) >> 16)), ym = 0;
+    for (int k = 0; k < WF_DEV_LN; k++) {
+        int i = ig + 64 * k, ix[3];
+        uint32_t a0, a1;
+        if (i > WF_DEV_NENC - 1) i = WF_DEV_NENC - 1;
+        ix[0] = ix[1] = ix[2] = i;
+        if (c->hue) {
+            int64_t a = (int64_t)wf_dv_xof(i) << sh;
+            int32_t av[3];
+            av[0] = av[1] = av[2] = (int32_t)(a > 0x7fffffff ? 0x7fffffff : a);
+            wf_dv_hue_idx(&c->sp, sh, av, ix);
+        }
+        wf_dv_tet(t->node, E[ix[0]], E[WF_DEV_NENC + ix[1]], E[2 * WF_DEV_NENC + ix[2]], &a0, &a1);
+        int y = (int)(a0 & 0xffff) - 128;
+        if (y < ym) y = ym;                      /* rising (a cube's neutral axis may wiggle) */
+        ym = y;
+        st->lt_y[k] = (uint16_t)(y > 65535 ? 65535 : y);
+    }
+    st->lt_clip = wf_dv_idx((uint32_t)x1) - ig;
+    st->lt_ok = 1;
+}
+
 int wf_dev_prepare(void *scratch, const struct wf_dev_tabs *t, const struct wf_dev_job *jin, struct wf_dev_stat *st)
 {
     static struct wf_dev_stat st0;
@@ -1668,6 +1711,8 @@ int wf_dev_prepare(void *scratch, const struct wf_dev_tabs *t, const struct wf_d
     st->hue = c->hue;
     st->sh = sh;
     st->fast = c->fast;
+    if (t->src != WF_DEV_LOG)                    /* a flat log has no effects */
+        wf_dv_light(c, m, sh, st);
     return 0;
 }
 

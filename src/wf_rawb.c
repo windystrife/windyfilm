@@ -57,6 +57,8 @@ static void *rb_suite;
 static uint8_t *rb_mem;
 static volatile int rb_have;                     /* key of the published tables, 0 = none (published last) */
 static volatile int rb_live;                     /* the worker is inside wf_rawb_stage (set before it reads rb_have) */
+static uint16_t rb_lit[WF_DEV_LN];               /* the last prepare's scene light (wf_dev_stat lt_*), for wf_frame lit */
+static int rb_lit_ok, rb_lit_clip;
 static int rb_tried, rb_rc = -1, rb_nomem, rb_retry, rb_play, rb_build_ms;
 static volatile int rb_gen;                      /* +1 per table publish: the scratch of a TOP belongs to one build */
 /* 5D2: the TOP half's develop that its BOT continues (prepare's scratch, the same raw, unchanged) */
@@ -617,6 +619,10 @@ int wf_rawb_stage(struct wf_frame *f, const struct wf_look *lk)
     e->ro_ytop = st.ro_ytop;
     e->hue = (uint8_t)st.hue;
     e->ro_ms = st.ro_ms;
+    rb_lit_ok = st.lt_ok;                        /* kept for this frame's look stage (a BOT that continues: the TOP's) */
+    for (int k = 0; k < WF_DEV_LN; k++)
+        rb_lit[k] = st.lt_y[k];
+    rb_lit_clip = st.lt_clip;
 
     /* 4. rows, a band at a time; Canon's rows below the last band stay when it stops */
 rows:;
@@ -653,6 +659,10 @@ rows:;
     e->h1 = rb_hash(raw, f->rpitch, f->ray1);
     e->why = WF_RBW_OK;
     rc = ab ? -1 : (key & 15) == RB_K_LG ? 2 : 1;
+    if (rc > 0 && rb_lit_ok) {                   /* the Lab glows' sources from the develop's scene light (11-28) */
+        f->lit = rb_lit;
+        f->lit_clip = rb_lit_clip;
+    }
     if (top && !ab && e->h0 == e->h1) {          /* the BOT half may continue this develop */
         rb_top_raw = e->addr;
         rb_top_h = e->h1;
