@@ -7,6 +7,31 @@ khi Screen Off, tên ống kính trên bản in, sửa PLAY sau khi tráng).
 Thẻ M5, 21/11/2026, nhánh modernUI (từ RAWB28). CHƯA chạy trên máy thật lần nào.
 Mọi thứ khác (Roll, Darkroom, phim, cube) giống thẻ PLAYFIX: xem HUONGDAN_DARKROOM_5D2.txt.
 
+BẬT NHANH UI MỚI + LAB (thẻ M5LAB2)
+-----------------------------------
+1. Thẻ CF đã cài Magic Lantern cho 5D2 (boot được). Xoá nội dung cũ, chép TẤT CẢ trong thư mục
+   5D2_WindyFilm_M5LAB2 vào gốc thẻ, bật máy.
+2. UI mới (film OS) bật sẵn, không cần chỉnh gì. Chụp qua ống ngắm, bấm INFO cho màn chụp của
+   Canon hiện lên: Top plate của WindyFilm hiện thay nó. Bấm MENU: Home. Trên Home, MENU lần nữa
+   ra menu Canon, TRASH ra menu ML.
+   MENU vẫn ra menu Canon mà không có Home (thẻ còn cài đặt cũ): TRASH mở menu ML, Shoot >
+   WindyFilm > Camera interface = WindyFilm.
+3. Nạp một phim: Home > ô Film shelf, SET; chọn phim, SET. Chưa có phim thì dải look báo "Load a
+   film first".
+4. Lab: trên Home, joystick xuống dải look ("LOOK" / "LOOK OF THIS ROLL"), joystick trái / phải
+   tới GRAIN, xoay bánh xe sau (DIAL) tới nấc cuối "Lab" (từ Off xoay ngược một nấc là tới Lab).
+   Sang HALATION, cũng tới "Lab". Bấm SET trên dải look: màn Details mở; joystick xuống hàng
+   Bloom, DIAL tới "Lab"; hàng Gauge để 35 mm. MENU về.
+   Trên 5D2, Grain, Halation, Bloom mặc định là Off (mỗi nửa ảnh tốn vài giây), nên phải bật tay.
+5. Thử ngay: chụp một tấm khi không có cuộn: JPEG L có Lab. Thử với Darkroom (bước t): Home > ô
+   Film shelf, joystick lên thanh trên, sang phải tới chip chế độ, SET tới khi chip ghi
+   "Darkroom"; INFO mở Details, hàng Exposures = 3, SET "Load roll"; chụp 3 tấm; Home > ô
+   Darkroom, SET mở Darkroom, SET tráng.
+   (Đường cũ vẫn dùng được: TRASH > menu ML > Shoot > WindyFilm > Film roll mở sẵn hàng
+   Exposures ở chế độ Darkroom.)
+PDF hướng dẫn (WindyFilm_HuongDan_M5LAB2.pdf trên share Anh) có các trang Film OS và Lab với ảnh
+màn hình.
+
 Thẻ M5 có gì (so với RAWB28)
 - M1 Home: hàng "Camera interface" trong menu ML > WindyFilm: WindyFilm (mặc định) hoặc
   Canon + ML (y như RAWB28). Với WindyFilm, đang chụp bấm MENU mở Home thay cho menu Canon;
