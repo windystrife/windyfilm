@@ -2,8 +2,8 @@
 # armcheck.sh - cross-compile src/ui for both cameras with the module flags, then check the result:
 #   every undefined symbol is in that camera's card .sym or is a wf_api.h name (the core links it in),
 #   no 64-bit division helper, no LDRD / STRD, the section sizes (.bss must stay small: malloc at open).
-#   bash /mnt/f/MagicLatern/_windyfilm/tests/ui/armcheck.sh
-REPO=/mnt/f/MagicLatern/_windyfilm
+#   bash tests/ui/armcheck.sh   (from the repo root; WF_SYM_EOSM / WF_SYM_5D2 as in build.sh, default <repo>/sym/*.sym)
+REPO=${WF_REPO:-$(cd "$(dirname "$0")/../.." && pwd)}
 W=/root/ml/wf_uidev
 FLAGS="-Os -march=armv5t -marm -mlong-calls -mfloat-abi=soft -ffast-math -fsingle-precision-constant -D__ARM__
        -DCONFIG_MAGICLANTERN=1 -DCONFIG_DEBUGMSG= -DMODULE -DMODULE_NAME=windyflm -Wall -Wno-comment -Wno-unused-function -fno-common"
@@ -12,9 +12,9 @@ API=$(grep -oE '\b(wf_[a-z_]+)\s*\(' $REPO/src/wf_api.h | sed -E 's/\s*\(//' | s
 rc=0
 for CAM in EOSM 5D2; do
     if [ $CAM = EOSM ]; then
-        ML=/root/ml/expsim/mls; PLAT=EOSM.202; SYM=/mnt/f/MagicLatern/EOSM_FilmRoll/ML/modules/EOSM_202.sym
+        ML=/root/ml/expsim/mls; PLAT=EOSM.202; SYM=${WF_SYM_EOSM:-$REPO/sym/EOSM_202.sym}
     else
-        ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=/mnt/f/MagicLatern/5D2_FilmRoll_A13/ML/modules/5D2_212.sym
+        ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=${WF_SYM_5D2:-$REPO/sym/5D2_212.sym}
     fi
     O=$W/build/arm_$CAM
     rm -rf $O; mkdir -p $O/build

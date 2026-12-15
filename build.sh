@@ -5,7 +5,9 @@
 #   CAM=5D2  bash build.sh                    Canon EOS 5D Mark II 2.1.2
 #   bash build.sh CAM=5D2                     same, as an argument
 # Env: OUT = output dir (default <repo>/build/<cam>, ignored by git), PACKS=0 skips the card packs,
-#      CURVE_FILM1 / CURVE_NEUTRAL = other input-curve CSVs (default luts/canon_curve/EOSM_Film1.csv / EOSM_Neutral.csv).
+#      CURVE_FILM1 / CURVE_NEUTRAL = other input-curve CSVs (default luts/canon_curve/EOSM_Film1.csv / EOSM_Neutral.csv),
+#      WF_SYM_EOSM / WF_SYM_5D2 = that camera's card .sym (default <repo>/sym/EOSM_202.sym / <repo>/sym/5D2_212.sym; the
+#      .sym is the ML card's own symbol file and is not in this repo - point the variable at it, or drop it under sym/).
 # Run in WSL (arm-none-eabi, arm-linux-gnueabi, qemu-arm-static, python3). Steps:
 #   1. generated headers (log / Log + LUT / preview exposure tables, ML module strings) and the catalogue
 #      (films/catalog.py -> wf_catalog.c)
@@ -28,9 +30,9 @@ CAM=${CAM:-EOSM}
 R=$(cd "$(dirname "$0")" && pwd)
 S=$R/src
 case $CAM in
-  EOSM) ML=/root/ml/expsim/mls; PLAT=EOSM.202; SYM=/mnt/f/MagicLatern/EOSM_FilmRoll/ML/modules/EOSM_202.sym
+  EOSM) ML=/root/ml/expsim/mls; PLAT=EOSM.202; SYM=${WF_SYM_EOSM:-$R/sym/EOSM_202.sym}
         SYMMD5=09ccc47d0d386b04d1b28cce27d9a1e1; CAMDEF=; CAMSRC=wf_cam_eosm.c ;;
-  5D2)  ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=/mnt/f/MagicLatern/5D2_FilmRoll_A13/ML/modules/5D2_212.sym
+  5D2)  ML=/root/ml/q5d2/ml; PLAT=5D2.212; SYM=${WF_SYM_5D2:-$R/sym/5D2_212.sym}
         SYMMD5=aa702ecc013bac65af03150043ea64ca; CAMDEF=-DWF_BUILD_5D2; CAMSRC=wf_cam_5d2.c ;;
   *) echo "CAM must be EOSM or 5D2"; exit 2 ;;
 esac
