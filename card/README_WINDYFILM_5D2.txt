@@ -7,6 +7,12 @@ Dữ liệu và thông số bên thứ ba: ATTRIBUTIONS.txt.
 Bảng Film stage (lon G00..G44 trong WFFILMS.DAT và WFSTAGE.DAT) là dữ liệu dẫn xuất
 (DESIGN 1a): chỉ dùng riêng, không chia sẻ.
 
+Thẻ M5LAB3 (15/12, nhánh classic, từ M5LAB2): về lại giao diện ban đầu (menu ML cổ
+điển), bỏ lớp "film OS" toàn màn hình của M5LAB2. Giữ nguyên Lab: các hàng Grain /
+Halation / Bloom có thêm nấc "Lab" - hiệu ứng theo thông số film-lab (glow theo nguồn
+sáng trong cảnh, hạt tính bằng µm, đổi theo Gauge); trên 5D2 ba hàng này mặc định Off.
+Dữ liệu phim, LUT, logo và lõi ML y hệt M5LAB2.
+
 Thẻ RAWB28 (20/11, nhánh wf-onescreen, từ RAWB27): như thẻ EOS M RAWB28 (trừ phím tắt,
 của EOS M).
 - Xem ảnh trong Darkroom: hàng ROLL = tờ ảnh tiếp xúc của cuộn, các dòng PRINT = bản in
